@@ -20,7 +20,7 @@ const db = initializeFirestore(app, { experimentalForceLongPolling: true });
 const estadoInicial = {
   config: {
     negocio: "Pijamas",
-    titular: "",
+    titular: "Laura Quiroga",
     nequi: "3147466177",
     banco: "31654869581",
     gastosFijos: 0
