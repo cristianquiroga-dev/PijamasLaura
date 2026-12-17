@@ -12,14 +12,13 @@ const firebaseConfig = {
   appId: "1:720042356911:web:d9b6725467b77f0cff645a"
 };
 
-
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = initializeFirestore(app, { experimentalForceLongPolling: true });
 
 const estadoInicial = {
   config: {
-    negocio: "Pijamas",
+    negocio: "Pijamas - Laura",
     titular: "Laura Quiroga",
     nequi: "3147466177",
     banco: "31654869581",
@@ -130,6 +129,36 @@ function calcularSaldoCliente(clienteId) {
   return { comprado, abonado, saldo: comprado - abonado, historial };
 }
 
+async function corregirAbonoPedido(ventaId) {
+  const venta = estado.ventas.find(v => v.id === ventaId);
+  if (!venta) return;
+
+  const nombrePrenda = obtenerNombreProducto(venta);
+  const entrada = prompt(
+    `Corregir abono para: ${venta.cantidad}x ${nombrePrenda}\n` +
+    `Total del pedido: ${formatoCOP(venta.total)}\n` +
+    `Abonado actualmente: ${formatoCOP(venta.abonado)}\n\n` +
+    `Escribe el valor REAL que ha abonado (ej. 0 si fue un error):`,
+    venta.abonado
+  );
+
+  if (entrada === null) return;
+  const nuevoAbono = Number(entrada.replace(/\D/g, ""));
+
+  if (isNaN(nuevoAbono) || nuevoAbono < 0) {
+    alert("Ingresa un valor válido (0 o mayor).");
+    return;
+  }
+
+  if (nuevoAbono > venta.total) {
+    alert(`El abono no puede ser mayor al total del pedido (${formatoCOP(venta.total)}).`);
+    return;
+  }
+
+  venta.abonado = nuevoAbono;
+  await guardarEstado();
+}
+
 function construirHtmlDesplegablePedidos(historial, collapseId) {
   if (historial.length === 0) {
     return `
@@ -151,12 +180,17 @@ function construirHtmlDesplegablePedidos(historial, collapseId) {
       : `<span class="badge bg-warning text-dark">Debe ${formatoCOP(pendienteItem)}</span>`;
 
     itemsHtml += `
-      <li class="list-group-item bg-transparent text-light px-0 py-1 d-flex justify-content-between align-items-center border-secondary">
+      <li class="list-group-item bg-transparent text-light px-0 py-1 d-flex justify-content-between align-items-center border-secondary gap-2">
         <div>
           <span class="fw-semibold">${v.cantidad}x ${nombrePrenda}</span>
-          <small class="text-secondary d-block">${v.fecha} • Total: ${formatoCOP(v.total)}</small>
+          <small class="text-secondary d-block">${v.fecha} • Total: ${formatoCOP(v.total)} • Abonado: ${formatoCOP(v.abonado)}</small>
         </div>
-        ${estadoBadge}
+        <div class="d-flex align-items-center gap-1">
+          ${estadoBadge}
+          <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 btn-corregir-abono" data-ventaid="${v.id}" title="Corregir abono">
+            ✏️
+          </button>
+        </div>
       </li>
     `;
   }
@@ -164,7 +198,7 @@ function construirHtmlDesplegablePedidos(historial, collapseId) {
   return `
     <div class="collapse mt-2" id="${collapseId}">
       <div class="p-2 rounded bg-dark border border-secondary">
-        <small class="text-info fw-bold d-block mb-1">Detalle de lo que pidió:</small>
+        <small class="text-info fw-bold d-block mb-1">Detalle de lo que pidió (toca ✏️ para corregir un abono):</small>
         <ul class="list-group list-group-flush small">
           ${itemsHtml}
         </ul>
@@ -359,6 +393,10 @@ function renderizarTodosClientes() {
 
   document.querySelectorAll(".btn-del-cli").forEach(btn => {
     btn.addEventListener("click", () => eliminarCliente(Number(btn.dataset.id)));
+  });
+
+  document.querySelectorAll(".btn-corregir-abono").forEach(btn => {
+    btn.addEventListener("click", () => corregirAbonoPedido(Number(btn.dataset.ventaid)));
   });
 }
 
