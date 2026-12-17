@@ -1,4 +1,20 @@
-const STORAGE_KEY = "negocio_pijamas_real_v5";
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+
+// ⚠️ REEMPLAZA ESTOS DATOS CON LOS DE TU PROYECTO EN FIREBASE
+const firebaseConfig = {
+  apiKey: "TU_API_KEY",
+  authDomain: "TU_PROYECTO.firebaseapp.com",
+  projectId: "TU_PROYECTO",
+  storageBucket: "TU_PROYECTO.firebasestorage.app",
+  messagingSenderId: "TU_SENDER_ID",
+  appId: "TU_APP_ID"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
 
 const estadoInicial = {
   config: {
@@ -20,13 +36,64 @@ const estadoInicial = {
   ventas: []
 };
 
-let estado = JSON.parse(localStorage.getItem(STORAGE_KEY)) || estadoInicial;
+let estado = JSON.parse(JSON.stringify(estadoInicial));
 let carritoPedido = [];
+let docRefNegocio = null;
+let cancelarSuscripcion = null;
 
-function guardarEstado() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(estado));
-  renderizarTodo();
+async function guardarEstado() {
+  if (!docRefNegocio) return;
+  try {
+    await setDoc(docRefNegocio, estado);
+  } catch (error) {
+    alert("Error al guardar en la nube. Revisa tu conexión a internet.");
+    console.error(error);
+  }
 }
+
+document.getElementById("formLogin").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const email = document.getElementById("loginEmail").value.trim();
+  const pass = document.getElementById("loginPass").value;
+  const errDiv = document.getElementById("loginError");
+  errDiv.textContent = "";
+
+  try {
+    await signInWithEmailAndPassword(auth, email, pass);
+  } catch (err) {
+    errDiv.textContent = "Correo o contraseña incorrectos.";
+  }
+});
+
+document.getElementById("btnCerrarSesion").addEventListener("click", () => {
+  signOut(auth);
+});
+
+onAuthStateChanged(auth, (user) => {
+  const vistaLogin = document.getElementById("vistaLogin");
+  const vistaApp = document.getElementById("vistaApp");
+
+  if (user) {
+    vistaLogin.classList.add("d-none");
+    vistaApp.classList.remove("d-none");
+
+    docRefNegocio = doc(db, "negocios", user.uid);
+
+    cancelarSuscripcion = onSnapshot(docRefNegocio, async (snap) => {
+      if (snap.exists()) {
+        estado = snap.data();
+        renderizarTodo();
+      } else {
+        estado = JSON.parse(JSON.stringify(estadoInicial));
+        await setDoc(docRefNegocio, estado);
+      }
+    });
+  } else {
+    if (cancelarSuscripcion) cancelarSuscripcion();
+    vistaApp.classList.add("d-none");
+    vistaLogin.classList.remove("d-none");
+  }
+});
 
 function formatoCOP(valor) {
   return "$" + Math.round(Number(valor || 0)).toLocaleString("es-CO");
@@ -128,7 +195,7 @@ function renderizarMetricas() {
   document.getElementById("kpiPorCobrar").textContent = formatoCOP(porCobrar);
 }
 
-function registrarAbonoDirecto(clienteId, nombreCliente, saldoActual) {
+async function registrarAbonoDirecto(clienteId, nombreCliente, saldoActual) {
   const entrada = prompt(`¿Cuánto abonó ${nombreCliente}?\nSaldo actual: ${formatoCOP(saldoActual)}`);
   if (!entrada) return;
 
@@ -150,7 +217,7 @@ function registrarAbonoDirecto(clienteId, nombreCliente, saldoActual) {
       }
     }
   }
-  guardarEstado();
+  await guardarEstado();
 }
 
 function renderizarDeudores() {
@@ -213,7 +280,7 @@ function renderizarDeudores() {
   }
 }
 
-function editarTelefonoCliente(clienteId) {
+async function editarTelefonoCliente(clienteId) {
   const cli = estado.clientes.find(c => c.id === clienteId);
   if (!cli) return;
 
@@ -222,10 +289,10 @@ function editarTelefonoCliente(clienteId) {
   if (!nuevo) return;
 
   cli.telefono = limpiarTelefono(nuevo);
-  guardarEstado();
+  await guardarEstado();
 }
 
-function eliminarCliente(clienteId) {
+async function eliminarCliente(clienteId) {
   const cli = estado.clientes.find(c => c.id === clienteId);
   if (!cli) return;
 
@@ -233,7 +300,7 @@ function eliminarCliente(clienteId) {
 
   estado.clientes = estado.clientes.filter(c => c.id !== clienteId);
   estado.ventas = estado.ventas.filter(v => v.clienteId !== clienteId);
-  guardarEstado();
+  await guardarEstado();
 }
 
 function renderizarTodosClientes() {
@@ -294,7 +361,7 @@ function renderizarTodosClientes() {
   });
 }
 
-function editarProducto(prodId) {
+async function editarProducto(prodId) {
   const prod = estado.productos.find(p => p.id === prodId);
   if (!prod) return;
 
@@ -313,17 +380,17 @@ function editarProducto(prodId) {
 
   prod.precio = nuevoPrecio;
   prod.costo = nuevoCosto;
-  guardarEstado();
+  await guardarEstado();
 }
 
-function eliminarProducto(prodId) {
+async function eliminarProducto(prodId) {
   const prod = estado.productos.find(p => p.id === prodId);
   if (!prod) return;
 
   if (!confirm(`¿Eliminar "${prod.nombre}" del catálogo?`)) return;
 
   estado.productos = estado.productos.filter(p => p.id !== prodId);
-  guardarEstado();
+  await guardarEstado();
 }
 
 function renderizarSelectsYTablas() {
@@ -476,7 +543,7 @@ document.getElementById("regNombre").addEventListener("input", (e) => {
   }
 });
 
-document.getElementById("formRegistroUnico").addEventListener("submit", (e) => {
+document.getElementById("formRegistroUnico").addEventListener("submit", async (e) => {
   e.preventDefault();
   const nombre = document.getElementById("regNombre").value.trim();
   const telefono = limpiarTelefono(document.getElementById("regTelefono").value);
@@ -540,11 +607,11 @@ document.getElementById("formRegistroUnico").addEventListener("submit", (e) => {
   document.getElementById("regCantidad").value = 1;
   document.getElementById("regAbono").value = 0;
   renderizarCarritoPedido();
-  guardarEstado();
-  alert(`Listo: Pedido de ${nombre} guardado.`);
+  await guardarEstado();
+  alert(`Listo: Pedido de ${nombre} guardado en la nube.`);
 });
 
-document.getElementById("formProducto").addEventListener("submit", (e) => {
+document.getElementById("formProducto").addEventListener("submit", async (e) => {
   e.preventDefault();
   const nombre = document.getElementById("prodNombre").value.trim();
   const costo = Number(document.getElementById("prodCosto").value);
@@ -552,11 +619,11 @@ document.getElementById("formProducto").addEventListener("submit", (e) => {
 
   estado.productos.push({ id: Date.now(), nombre, costo, precio });
   e.target.reset();
-  guardarEstado();
+  await guardarEstado();
   alert("Referencia agregada.");
 });
 
-document.getElementById("formConfig").addEventListener("submit", (e) => {
+document.getElementById("formConfig").addEventListener("submit", async (e) => {
   e.preventDefault();
   estado.config = {
     negocio: document.getElementById("cfgNegocio").value.trim(),
@@ -565,7 +632,7 @@ document.getElementById("formConfig").addEventListener("submit", (e) => {
     banco: document.getElementById("cfgBanco").value.trim(),
     gastosFijos: Number(document.getElementById("cfgGastos").value || 0)
   };
-  guardarEstado();
+  await guardarEstado();
   alert("Cuentas guardadas.");
 });
 
@@ -584,43 +651,6 @@ document.getElementById("btnExportarCSV").addEventListener("click", () => {
   link.click();
 });
 
-document.getElementById("btnExportarJSON").addEventListener("click", () => {
-  const blob = new Blob([JSON.stringify(estado, null, 2)], { type: "application/json" });
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(blob);
-  link.download = "respaldo_pijamas.json";
-  link.click();
-});
-
-document.getElementById("inputImportar").addEventListener("change", (e) => {
-  const archivo = e.target.files[0];
-  if (!archivo) return;
-
-  if (!confirm("⚠️ Al subir este respaldo se reemplazarán los datos actuales por los del archivo. ¿Deseas continuar?")) {
-    e.target.value = "";
-    return;
-  }
-
-  const reader = new FileReader();
-  reader.onload = (ev) => {
-    try {
-      const datosCargados = JSON.parse(ev.target.result);
-      if (!datosCargados.clientes || !datosCargados.ventas) {
-        alert("El archivo seleccionado no es un respaldo válido.");
-        return;
-      }
-      estado = datosCargados;
-      guardarEstado();
-      alert("✅ Respaldo cargado con éxito.");
-    } catch (err) {
-      alert("Error al leer el archivo. Asegúrate de subir un archivo .json generado con el botón Copia.");
-    }
-    e.target.value = "";
-  };
-  reader.readAsText(archivo);
-});
-
-
 function renderizarTodo() {
   renderizarMetricas();
   renderizarDeudores();
@@ -628,5 +658,3 @@ function renderizarTodo() {
   renderizarTodosClientes();
   renderizarCarritoPedido();
 }
-
-renderizarTodo();
