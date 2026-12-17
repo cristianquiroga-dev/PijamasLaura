@@ -12,6 +12,7 @@ const firebaseConfig = {
   appId: "1:720042356911:web:d9b6725467b77f0cff645a"
 };
 
+
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = initializeFirestore(app, { experimentalForceLongPolling: true });
@@ -129,33 +130,48 @@ function calcularSaldoCliente(clienteId) {
   return { comprado, abonado, saldo: comprado - abonado, historial };
 }
 
-async function corregirAbonoPedido(ventaId) {
-  const venta = estado.ventas.find(v => v.id === ventaId);
-  if (!venta) return;
+async function corregirAbonoTotalCliente(clienteId) {
+  const cli = estado.clientes.find(c => c.id === clienteId);
+  if (!cli) return;
 
-  const nombrePrenda = obtenerNombreProducto(venta);
+  const { comprado, abonado, saldo } = calcularSaldoCliente(clienteId);
+  if (comprado <= 0) {
+    alert(`${cli.nombre} aún no tiene pedidos registrados.`);
+    return;
+  }
+
   const entrada = prompt(
-    `Corregir abono para: ${venta.cantidad}x ${nombrePrenda}\n` +
-    `Total del pedido: ${formatoCOP(venta.total)}\n` +
-    `Abonado actualmente: ${formatoCOP(venta.abonado)}\n\n` +
-    `Escribe el valor REAL que ha abonado (ej. 0 si fue un error):`,
-    venta.abonado
+    `Corregir abono TOTAL de ${cli.nombre}\n` +
+    `• Total comprado: ${formatoCOP(comprado)}\n` +
+    `• Abonado registrado: ${formatoCOP(abonado)}\n` +
+    `• Saldo actual: ${formatoCOP(saldo)}\n\n` +
+    `Escribe cuánto dinero ha abonado REALMENTE en total (ej. 950000 o 0):`,
+    abonado
   );
 
   if (entrada === null) return;
-  const nuevoAbono = Number(entrada.replace(/\D/g, ""));
+  const nuevoAbonoTotal = Number(entrada.replace(/\D/g, ""));
 
-  if (isNaN(nuevoAbono) || nuevoAbono < 0) {
+  if (isNaN(nuevoAbonoTotal) || nuevoAbonoTotal < 0) {
     alert("Ingresa un valor válido (0 o mayor).");
     return;
   }
 
-  if (nuevoAbono > venta.total) {
-    alert(`El abono no puede ser mayor al total del pedido (${formatoCOP(venta.total)}).`);
+  if (nuevoAbonoTotal > comprado) {
+    alert(`El abono total no puede superar lo comprado (${formatoCOP(comprado)}).`);
     return;
   }
 
-  venta.abonado = nuevoAbono;
+  let restante = nuevoAbonoTotal;
+  for (let i = 0; i < estado.ventas.length; i++) {
+    const v = estado.ventas[i];
+    if (v.clienteId === clienteId) {
+      const aplicar = Math.min(Number(v.total || 0), restante);
+      v.abonado = aplicar;
+      restante -= aplicar;
+    }
+  }
+
   await guardarEstado();
 }
 
@@ -180,17 +196,12 @@ function construirHtmlDesplegablePedidos(historial, collapseId) {
       : `<span class="badge bg-warning text-dark">Debe ${formatoCOP(pendienteItem)}</span>`;
 
     itemsHtml += `
-      <li class="list-group-item bg-transparent text-light px-0 py-1 d-flex justify-content-between align-items-center border-secondary gap-2">
+      <li class="list-group-item bg-transparent text-light px-0 py-1 d-flex justify-content-between align-items-center border-secondary">
         <div>
           <span class="fw-semibold">${v.cantidad}x ${nombrePrenda}</span>
-          <small class="text-secondary d-block">${v.fecha} • Total: ${formatoCOP(v.total)} • Abonado: ${formatoCOP(v.abonado)}</small>
+          <small class="text-secondary d-block">${v.fecha} • Total: ${formatoCOP(v.total)}</small>
         </div>
-        <div class="d-flex align-items-center gap-1">
-          ${estadoBadge}
-          <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 btn-corregir-abono" data-ventaid="${v.id}" title="Corregir abono">
-            ✏️
-          </button>
-        </div>
+        ${estadoBadge}
       </li>
     `;
   }
@@ -198,7 +209,7 @@ function construirHtmlDesplegablePedidos(historial, collapseId) {
   return `
     <div class="collapse mt-2" id="${collapseId}">
       <div class="p-2 rounded bg-dark border border-secondary">
-        <small class="text-info fw-bold d-block mb-1">Detalle de lo que pidió (toca ✏️ para corregir un abono):</small>
+        <small class="text-info fw-bold d-block mb-1">Detalle de lo que pidió:</small>
         <ul class="list-group list-group-flush small">
           ${itemsHtml}
         </ul>
@@ -292,6 +303,9 @@ function renderizarDeudores() {
             <button type="button" class="btn btn-sm btn-outline-info btn-abonar" data-id="${cli.id}" data-nombre="${cli.nombre}" data-saldo="${saldo}">
               💵 Abonar
             </button>
+            <button type="button" class="btn btn-sm btn-outline-warning btn-corregir-abono-cli" data-id="${cli.id}" title="Corregir abono total">
+              ✏️ Abono
+            </button>
             <a href="${urlWa}" target="_blank" class="btn btn-sm btn-whatsapp px-3">
               📲 Cobrar
             </a>
@@ -307,6 +321,10 @@ function renderizarDeudores() {
     btn.addEventListener("click", () => {
       registrarAbonoDirecto(Number(btn.dataset.id), btn.dataset.nombre, Number(btn.dataset.saldo));
     });
+  });
+
+  document.querySelectorAll("#listaDeudores .btn-corregir-abono-cli").forEach(btn => {
+    btn.addEventListener("click", () => corregirAbonoTotalCliente(Number(btn.dataset.id)));
   });
 
   document.getElementById("badgeDeudores").textContent = `${contadorDeudores} con deuda`;
@@ -357,7 +375,7 @@ function renderizarTodosClientes() {
 
   for (let i = 0; i < filtrados.length; i++) {
     const c = filtrados[i];
-    const { comprado, saldo, historial } = calcularSaldoCliente(c.id);
+    const { comprado, abonado, saldo, historial } = calcularSaldoCliente(c.id);
     const telVisible = c.telefono.replace(/^57/, "");
     const collapseId = `cli_ped_${c.id}`;
 
@@ -369,16 +387,22 @@ function renderizarTodosClientes() {
           <div class="fw-bold">${c.nombre} <small class="text-secondary">(${telVisible})</small></div>
           <div class="small">
             Comprado: <span class="fw-semibold">${formatoCOP(comprado)}</span> •
+            Abonado: <span class="fw-semibold">${formatoCOP(abonado)}</span> •
             Estado: <span class="${saldo > 0 ? "text-danger fw-bold" : "text-success fw-bold"}">
               ${saldo > 0 ? "Debe " + formatoCOP(saldo) : "Al día"}
             </span>
           </div>
         </div>
-        <div class="d-flex gap-1">
+        <div class="d-flex gap-1 flex-wrap">
           <button type="button" class="btn btn-sm btn-outline-light" data-bs-toggle="collapse" data-bs-target="#${collapseId}">
             📋 Pedido (${historial.length})
           </button>
-          <button type="button" class="btn btn-sm btn-outline-secondary btn-edit-tel" data-id="${c.id}" title="Editar teléfono">✏️</button>
+          <button type="button" class="btn btn-sm btn-outline-warning btn-corregir-abono-cli" data-id="${c.id}" title="Corregir abono total">
+            ✏️ Abono
+          </button>
+          <button type="button" class="btn btn-sm btn-outline-secondary btn-edit-tel" data-id="${c.id}" title="Editar teléfono">
+            ✏️ Tel
+          </button>
           <button type="button" class="btn btn-sm btn-outline-danger btn-del-cli" data-id="${c.id}" title="Eliminar">🗑️</button>
         </div>
       </div>
@@ -387,16 +411,16 @@ function renderizarTodosClientes() {
     contenedor.appendChild(div);
   }
 
+  document.querySelectorAll("#listaTodosClientes .btn-corregir-abono-cli").forEach(btn => {
+    btn.addEventListener("click", () => corregirAbonoTotalCliente(Number(btn.dataset.id)));
+  });
+
   document.querySelectorAll(".btn-edit-tel").forEach(btn => {
     btn.addEventListener("click", () => editarTelefonoCliente(Number(btn.dataset.id)));
   });
 
   document.querySelectorAll(".btn-del-cli").forEach(btn => {
     btn.addEventListener("click", () => eliminarCliente(Number(btn.dataset.id)));
-  });
-
-  document.querySelectorAll(".btn-corregir-abono").forEach(btn => {
-    btn.addEventListener("click", () => corregirAbonoPedido(Number(btn.dataset.ventaid)));
   });
 }
 
