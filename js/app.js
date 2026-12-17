@@ -1,8 +1,8 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
-import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+import { initializeFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
-// ⚠️ REEMPLAZA ESTOS DATOS CON LOS DE TU PROYECTO EN FIREBASE
+// ⚠️ PEGA AQUÍ LAS CREDENCIALES REALES DE TU PROYECTO EN FIREBASE
 const firebaseConfig = {
   apiKey: "AIzaSyD5RIOb7j5eRhrvcbZM9DiiyVH6yeXpCp4",
   authDomain: "pijamas-laura.firebaseapp.com",
@@ -12,9 +12,10 @@ const firebaseConfig = {
   appId: "1:720042356911:web:d9b6725467b77f0cff645a"
 };
 
+
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
-const db = getFirestore(app);
+const db = initializeFirestore(app, { experimentalForceLongPolling: true });
 
 const estadoInicial = {
   config: {
