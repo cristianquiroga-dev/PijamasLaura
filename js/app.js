@@ -637,19 +637,277 @@ document.getElementById("formConfig").addEventListener("submit", async (e) => {
   alert("Cuentas guardadas.");
 });
 
+// EXPORTACIÓN PROFESIONAL A EXCEL (.XLSX) CON 4 HOJAS Y FÓRMULAS
 document.getElementById("btnExportarCSV").addEventListener("click", () => {
-  let csv = "Cliente;Telefono;Detalle Pedido;Total Comprado;Total Abonado;Saldo Pendiente\n";
-  for (let i = 0; i < estado.clientes.length; i++) {
-    const c = estado.clientes[i];
-    const { comprado, abonado, saldo, historial } = calcularSaldoCliente(c.id);
-    const detalle = historial.map(v => `${v.cantidad}x ${obtenerNombreProducto(v)}`).join(" | ");
-    csv += `${c.nombre};${c.telefono};${detalle};${comprado};${abonado};${saldo}\n`;
+  if (typeof XLSX === "undefined") {
+    alert("La librería de Excel aún está cargando. Intenta de nuevo en 2 segundos.");
+    return;
   }
-  const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(blob);
-  link.download = "clientes_pijamas.csv";
-  link.click();
+
+  const wb = XLSX.utils.book_new();
+  const fechaHoy = new Date().toISOString().split("T")[0];
+
+  const estiloTitulo = {
+    font: { bold: true, sz: 14, color: { rgb: "FFFFFF" } },
+    fill: { fgColor: { rgb: "2D264B" } },
+    alignment: { horizontal: "left", vertical: "center" }
+  };
+  const estiloEncabezado = {
+    font: { bold: true, sz: 11, color: { rgb: "FFFFFF" } },
+    fill: { fgColor: { rgb: "4B3F72" } },
+    alignment: { horizontal: "center", vertical: "center", wrapText: true },
+    border: {
+      top: { style: "thin", color: { rgb: "CCCCCC" } },
+      bottom: { style: "medium", color: { rgb: "2D264B" } }
+    }
+  };
+  const estiloTotal = {
+    font: { bold: true, sz: 11, color: { rgb: "1A1A1A" } },
+    fill: { fgColor: { rgb: "E8E4F3" } },
+    border: {
+      top: { style: "medium", color: { rgb: "4B3F72" } },
+      bottom: { style: "double", color: { rgb: "4B3F72" } }
+    }
+  };
+  const formatoMoneda = '"$"#,##0';
+
+  function aplicarEstilosTabla(ws, filaEncabezado, numCols, colsMoneda = [], filaTotal = null) {
+    const rango = XLSX.utils.decode_range(ws["!ref"]);
+    for (let C = 0; C < numCols; C++) {
+      const refHeader = XLSX.utils.encode_cell({ r: filaEncabezado, c: C });
+      if (ws[refHeader]) ws[refHeader].s = estiloEncabezado;
+
+      if (filaTotal !== null) {
+        const refTot = XLSX.utils.encode_cell({ r: filaTotal, c: C });
+        if (ws[refTot]) {
+          ws[refTot].s = { ...estiloTotal };
+          if (colsMoneda.includes(C)) ws[refTot].z = formatoMoneda;
+        }
+      }
+    }
+
+    for (let R = filaEncabezado + 1; R <= rango.e.r; R++) {
+      if (R === filaTotal) continue;
+      const esPar = (R - filaEncabezado) % 2 === 0;
+      for (let C = 0; C < numCols; C++) {
+        const refCelda = XLSX.utils.encode_cell({ r: R, c: C });
+        if (!ws[refCelda]) continue;
+        ws[refCelda].s = {
+          fill: { fgColor: { rgb: esPar ? "F7F6FB" : "FFFFFF" } },
+          alignment: { vertical: "center", wrapText: true },
+          border: { bottom: { style: "thin", color: { rgb: "E0E0E0" } } }
+        };
+        if (colsMoneda.includes(C) && typeof ws[refCelda].v === "number") {
+          ws[refCelda].z = formatoMoneda;
+        }
+      }
+    }
+  }
+
+  // HOJA 1: RESUMEN GENERAL
+  let ventasTotales = 0;
+  let costosTotales = 0;
+  let cobradoTotal = 0;
+  for (let i = 0; i < estado.ventas.length; i++) {
+    ventasTotales += Number(estado.ventas[i].total || 0);
+    costosTotales += Number(estado.ventas[i].costoTotal || 0);
+    cobradoTotal += Number(estado.ventas[i].abonado || 0);
+  }
+  const gastosFijos = Number(estado.config.gastosFijos || 0);
+  const deudoresActivos = estado.clientes.filter(c => calcularSaldoCliente(c.id).saldo > 0).length;
+
+  const datosResumen = [
+    [`REPORTE FINANCIERO — ${estado.config.negocio.toUpperCase()}`, `Generado: ${fechaHoy}`],
+    [],
+    ["INDICADOR CLAVE", "VALOR"],
+    ["Ventas Totales", ventasTotales],
+    ["Costo de Mercancía Vendida", costosTotales],
+    ["Utilidad Bruta", { f: "B4-B5" }],
+    ["Gastos Fijos del Mes", gastosFijos],
+    ["Utilidad Neta Real", { f: "B6-B7" }],
+    ["Margen Neto (%)", ventasTotales > 0 ? { f: "B8/B4" } : 0],
+    ["Dinero Recaudado (En Caja)", cobradoTotal],
+    ["Cartera por Cobrar (Fiado)", { f: "B4-B10" }],
+    ["Total Clientes Registrados", estado.clientes.length],
+    ["Clientes con Saldo Pendiente", deudoresActivos],
+    [],
+    ["DATOS DE RECAUDO", "INFORMACIÓN"],
+    ["Titular", estado.config.titular || "Sin registrar"],
+    ["Nequi", estado.config.nequi || "Sin registrar"],
+    ["Bancolombia Ahorros", estado.config.banco || "Sin registrar"]
+  ];
+
+  const wsResumen = XLSX.utils.aoa_to_sheet(datosResumen);
+  wsResumen["A1"].s = estiloTitulo;
+  wsResumen["B1"].s = estiloTitulo;
+  aplicarEstilosTabla(wsResumen, 2, 2, [1]);
+  wsResumen["B9"].z = "0.0%";
+  wsResumen["B12"].z = "#,##0";
+  wsResumen["B13"].z = "#,##0";
+  wsResumen["A15"].s = estiloEncabezado;
+  wsResumen["B15"].s = estiloEncabezado;
+  wsResumen["!cols"] = [{ wch: 34 }, { wch: 24 }];
+  wsResumen["!rows"] = [{ hpt: 26 }];
+  XLSX.utils.book_append_sheet(wb, wsResumen, "Resumen General");
+
+  // HOJA 2: ESTADO DE CLIENTES
+  const filasClientes = [
+    [`DIRECTORIO Y ESTADO DE CUENTA DE CLIENTES (${fechaHoy})`, "", "", "", "", "", "", ""],
+    [],
+    ["Cliente", "WhatsApp", "Estado", "Pedidos", "Detalle de Prendas Compradas", "Total Comprado", "Total Abonado", "Saldo Pendiente"]
+  ];
+
+  const clientesOrdenados = [...estado.clientes].sort((a, b) => calcularSaldoCliente(b.id).saldo - calcularSaldoCliente(a.id).saldo);
+
+  for (let i = 0; i < clientesOrdenados.length; i++) {
+    const c = clientesOrdenados[i];
+    const { comprado, abonado, saldo, historial } = calcularSaldoCliente(c.id);
+    const detalle = historial.length > 0
+      ? historial.map(v => `${v.cantidad}x ${obtenerNombreProducto(v)} (${v.fecha})`).join(" | ")
+      : "Sin pedidos";
+
+    filasClientes.push([
+      c.nombre,
+      c.telefono.replace(/^57/, ""),
+      saldo > 0 ? "CON DEUDA" : "AL DÍA",
+      historial.length,
+      detalle,
+      comprado,
+      abonado,
+      saldo
+    ]);
+  }
+
+  const filaTotCli = filasClientes.length;
+  const ultimaFilaCli = filaTotCli;
+  filasClientes.push([
+    "TOTALES GENERALES",
+    "",
+    "",
+    clientesOrdenados.length > 0 ? { f: `SUM(D4:D${ultimaFilaCli})` } : 0,
+    "",
+    clientesOrdenados.length > 0 ? { f: `SUM(F4:F${ultimaFilaCli})` } : 0,
+    clientesOrdenados.length > 0 ? { f: `SUM(G4:G${ultimaFilaCli})` } : 0,
+    clientesOrdenados.length > 0 ? { f: `SUM(H4:H${ultimaFilaCli})` } : 0
+  ]);
+
+  const wsClientes = XLSX.utils.aoa_to_sheet(filasClientes);
+  for (let c = 0; c < 8; c++) {
+    const cell = wsClientes[XLSX.utils.encode_cell({ r: 0, c })];
+    if (cell) cell.s = estiloTitulo;
+  }
+  aplicarEstilosTabla(wsClientes, 2, 8, [5, 6, 7], filaTotCli);
+
+  for (let i = 0; i < clientesOrdenados.length; i++) {
+    const r = 3 + i;
+    const celdaEstado = wsClientes[XLSX.utils.encode_cell({ r, c: 2 })];
+    if (celdaEstado) {
+      const tieneDeuda = celdaEstado.v === "CON DEUDA";
+      celdaEstado.s = {
+        ...celdaEstado.s,
+        font: { bold: true, color: { rgb: tieneDeuda ? "B00020" : "0B6E31" } },
+        fill: { fgColor: { rgb: tieneDeuda ? "FDECEA" : "E8F5E9" } },
+        alignment: { horizontal: "center", vertical: "center" }
+      };
+    }
+  }
+
+  wsClientes["!autofilter"] = { ref: `A3:H${ultimaFilaCli}` };
+  wsClientes["!cols"] = [
+    { wch: 24 }, { wch: 15 }, { wch: 14 }, { wch: 10 },
+    { wch: 46 }, { wch: 18 }, { wch: 18 }, { wch: 18 }
+  ];
+  wsClientes["!rows"] = [{ hpt: 26 }];
+  XLSX.utils.book_append_sheet(wb, wsClientes, "Estado Clientes");
+
+  // HOJA 3: HISTORIAL DE VENTAS
+  const filasVentas = [
+    [`HISTORIAL CRONOLÓGICO DE VENTAS Y ABONOS (${fechaHoy})`, "", "", "", "", "", "", "", "", ""],
+    [],
+    ["Fecha", "Cliente", "WhatsApp", "Referencia Pijama", "Cant.", "Total Venta", "Costo", "Ganancia", "Abonado", "Pendiente"]
+  ];
+
+  for (let i = 0; i < estado.ventas.length; i++) {
+    const v = estado.ventas[i];
+    const cli = estado.clientes.find(c => c.id === v.clienteId);
+    const rExcel = 4 + i;
+    filasVentas.push([
+      v.fecha,
+      cli ? cli.nombre : "Cliente eliminado",
+      cli ? cli.telefono.replace(/^57/, "") : "",
+      obtenerNombreProducto(v),
+      Number(v.cantidad || 1),
+      Number(v.total || 0),
+      Number(v.costoTotal || 0),
+      { f: `F${rExcel}-G${rExcel}` },
+      Number(v.abonado || 0),
+      { f: `F${rExcel}-I${rExcel}` }
+    ]);
+  }
+
+  const filaTotVen = filasVentas.length;
+  const ultimaFilaVen = filaTotVen;
+  filasVentas.push([
+    "TOTALES",
+    "",
+    "",
+    "",
+    estado.ventas.length > 0 ? { f: `SUM(E4:E${ultimaFilaVen})` } : 0,
+    estado.ventas.length > 0 ? { f: `SUM(F4:F${ultimaFilaVen})` } : 0,
+    estado.ventas.length > 0 ? { f: `SUM(G4:G${ultimaFilaVen})` } : 0,
+    estado.ventas.length > 0 ? { f: `SUM(H4:H${ultimaFilaVen})` } : 0,
+    estado.ventas.length > 0 ? { f: `SUM(I4:I${ultimaFilaVen})` } : 0,
+    estado.ventas.length > 0 ? { f: `SUM(J4:J${ultimaFilaVen})` } : 0
+  ]);
+
+  const wsVentas = XLSX.utils.aoa_to_sheet(filasVentas);
+  for (let c = 0; c < 10; c++) {
+    const cell = wsVentas[XLSX.utils.encode_cell({ r: 0, c })];
+    if (cell) cell.s = estiloTitulo;
+  }
+  aplicarEstilosTabla(wsVentas, 2, 10, [5, 6, 7, 8, 9], filaTotVen);
+  wsVentas["!autofilter"] = { ref: `A3:J${ultimaFilaVen}` };
+  wsVentas["!cols"] = [
+    { wch: 13 }, { wch: 22 }, { wch: 14 }, { wch: 36 }, { wch: 8 },
+    { wch: 16 }, { wch: 16 }, { wch: 16 }, { wch: 16 }, { wch: 16 }
+  ];
+  wsVentas["!rows"] = [{ hpt: 26 }];
+  XLSX.utils.book_append_sheet(wb, wsVentas, "Historial Ventas");
+
+  // HOJA 4: CATÁLOGO DE PRECIOS
+  const filasCatalogo = [
+    ["CATÁLOGO DE PIJAMAS Y RENTABILIDAD POR PRENDA", "", "", "", ""],
+    [],
+    ["Referencia", "Costo Compra", "Precio Venta", "Ganancia Unitaria", "Margen (%)"]
+  ];
+
+  for (let i = 0; i < estado.productos.length; i++) {
+    const p = estado.productos[i];
+    const rExcel = 4 + i;
+    filasCatalogo.push([
+      p.nombre,
+      Number(p.costo || 0),
+      Number(p.precio || 0),
+      { f: `C${rExcel}-B${rExcel}` },
+      p.precio > 0 ? { f: `D${rExcel}/C${rExcel}` } : 0
+    ]);
+  }
+
+  const wsCatalogo = XLSX.utils.aoa_to_sheet(filasCatalogo);
+  for (let c = 0; c < 5; c++) {
+    const cell = wsCatalogo[XLSX.utils.encode_cell({ r: 0, c })];
+    if (cell) cell.s = estiloTitulo;
+  }
+  aplicarEstilosTabla(wsCatalogo, 2, 5, [1, 2, 3]);
+  for (let i = 0; i < estado.productos.length; i++) {
+    const celdaMargen = wsCatalogo[XLSX.utils.encode_cell({ r: 3 + i, c: 4 })];
+    if (celdaMargen) celdaMargen.z = "0.0%";
+  }
+  wsCatalogo["!cols"] = [{ wch: 42 }, { wch: 16 }, { wch: 16 }, { wch: 18 }, { wch: 14 }];
+  wsCatalogo["!rows"] = [{ hpt: 26 }];
+  XLSX.utils.book_append_sheet(wb, wsCatalogo, "Catalogo Precios");
+
+  XLSX.writeFile(wb, `Reporte_Pijamas_${fechaHoy}.xlsx`);
 });
 
 function renderizarTodo() {
