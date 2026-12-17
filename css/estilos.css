@@ -1,0 +1,59 @@
+:root {
+  --bg-principal: #12111a;
+  --bg-tarjeta: #1d1b29;
+  --borde-suave: #322e47;
+  --acento-morado: #6c5ce7;
+  --whatsapp: #25d366;
+}
+
+body {
+  background-color: var(--bg-principal);
+  color: #f1f1f5;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+.navbar {
+  background-color: var(--bg-tarjeta);
+}
+
+.card {
+  background-color: var(--bg-tarjeta);
+  border: 1px solid var(--borde-suave);
+  border-radius: 12px;
+}
+
+.card-metrica {
+  border-left: 3px solid var(--acento-morado);
+}
+
+.nav-pills .nav-link {
+  color: #cfcce0;
+  background-color: var(--bg-tarjeta);
+  border: 1px solid var(--borde-suave);
+  font-size: 0.9rem;
+}
+
+.nav-pills .nav-link.active {
+  background-color: var(--acento-morado);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.item-deudor {
+  background-color: #252236;
+  border: 1px solid var(--borde-suave);
+  border-radius: 10px;
+  padding: 12px;
+}
+
+.btn-whatsapp {
+  background-color: var(--whatsapp);
+  color: #0b1a10;
+  font-weight: 700;
+  border: none;
+}
+
+.btn-whatsapp:hover {
+  background-color: #1fb858;
+  color: #000;
+}
