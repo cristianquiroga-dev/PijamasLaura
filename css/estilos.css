@@ -1,59 +1,240 @@
 :root {
-  --bg-principal: #12111a;
-  --bg-tarjeta: #1d1b29;
-  --borde-suave: #322e47;
-  --acento-morado: #6c5ce7;
-  --whatsapp: #25d366;
+  --bg-principal: #e8dce2;      /* Fondo general malva/rosa grisáceo suave */
+  --bg-tarjeta: #f4ecef;        /* Tarjetas en tono seda cálido */
+  --bg-suave: #eadde3;          /* Tarjetas internas de clientes */
+  --borde-suave: #cbb4c0;
+  --texto-principal: #2a1a22;   /* Texto oscuro de alto contraste */
+  --texto-secundario: #59414d;
+  --rosa-principal: #c44d78;    /* Palo de rosa elegante */
+  --rosa-oscuro: #9e3259;
+  --lila-suave: #6842c2;
+  --whatsapp: #1ea850;
 }
 
 body {
   background-color: var(--bg-principal);
-  color: #f1f1f5;
+  color: var(--texto-principal);
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
 .navbar {
   background-color: var(--bg-tarjeta);
+  border-bottom: 1px solid var(--borde-suave);
+}
+
+.navbar-brand {
+  color: var(--rosa-oscuro) !important;
 }
 
 .card {
   background-color: var(--bg-tarjeta);
   border: 1px solid var(--borde-suave);
-  border-radius: 12px;
+  border-radius: 16px;
+  box-shadow: 0 3px 10px rgba(42, 26, 34, 0.07);
 }
 
 .card-metrica {
-  border-left: 3px solid var(--acento-morado);
+  border-left: 4px solid var(--rosa-principal);
+  background: linear-gradient(135deg, #f4ecef 0%, #ede0e6 100%);
 }
 
+.text-secondary {
+  color: var(--texto-secundario) !important;
+}
+
+.text-info {
+  color: var(--lila-suave) !important;
+}
+
+/* Pestañas principales */
 .nav-pills .nav-link {
-  color: #cfcce0;
+  color: var(--texto-principal);
   background-color: var(--bg-tarjeta);
-  border: 1px solid var(--borde-suave);
-  font-size: 0.9rem;
+  border: 1.5px solid var(--borde-suave);
+  border-radius: 12px;
+  font-size: 0.92rem;
+  font-weight: 600;
+  transition: all 0.2s ease;
+}
+
+.nav-pills .nav-link:hover {
+  background-color: var(--bg-suave);
 }
 
 .nav-pills .nav-link.active {
-  background-color: var(--acento-morado);
+  background: linear-gradient(135deg, var(--rosa-principal), #d4658d);
+  border-color: var(--rosa-principal);
   color: #ffffff;
+  font-weight: 700;
+  box-shadow: 0 3px 8px rgba(196, 77, 120, 0.28);
+}
+
+/* Botones principales */
+.btn-primary {
+  background-color: var(--rosa-principal);
+  border-color: var(--rosa-principal);
+  border-radius: 10px;
   font-weight: 600;
 }
 
-.item-deudor {
-  background-color: #252236;
-  border: 1px solid var(--borde-suave);
-  border-radius: 10px;
-  padding: 12px;
+.btn-primary:hover,
+.btn-primary:focus {
+  background-color: var(--rosa-oscuro);
+  border-color: var(--rosa-oscuro);
 }
 
+.btn-info {
+  background-color: #dfd4f5;
+  border-color: #bba5e8;
+  color: #3d2194;
+  font-weight: 600;
+}
+
+.btn-info:hover {
+  background-color: #d0c0f0;
+  color: #2e1675;
+}
+
+/* Estilo unificado y legible para TODOS los botones de acción en tarjetas */
+.btn-outline-light,
+.btn-outline-info,
+.btn-outline-warning,
+.btn-outline-secondary,
+.btn-outline-danger {
+  border-radius: 11px;
+  border-width: 2px;
+  padding: 6px 12px;
+  font-weight: 700;
+  font-size: 0.88rem;
+  transition: all 0.18s ease;
+  box-shadow: 0 2px 5px rgba(42, 26, 34, 0.06);
+}
+
+/* Botón Ver Pedido / Excel */
+.btn-outline-light {
+  background-color: #f8f2f5;
+  border-color: #bfa5b3;
+  color: #3b2430;
+}
+
+.btn-outline-light:hover {
+  background-color: #ebdce3;
+  border-color: var(--rosa-principal);
+  color: #2a1a22;
+}
+
+/* Botón Abonar (💵) */
+.btn-outline-info {
+  background-color: #e3f2fd;
+  border-color: #64b5f6;
+  color: #0d47a1;
+}
+
+.btn-outline-info:hover {
+  background-color: #bbdefb;
+  border-color: #1e88e5;
+  color: #082f6e;
+}
+
+/* Botón Corregir Abono (✏️ Abono) */
+.btn-outline-warning {
+  background-color: #fff3cd;
+  border-color: #e6ac00;
+  color: #664400;
+}
+
+.btn-outline-warning:hover {
+  background-color: #ffe69c;
+  border-color: #cc9600;
+  color: #4d3300;
+}
+
+/* Botón Editar Teléfono / Precio (✏️) */
+.btn-outline-secondary {
+  background-color: #efe4f7;
+  border-color: #b48fd1;
+  color: #4a236b;
+}
+
+.btn-outline-secondary:hover {
+  background-color: #e0ccf0;
+  border-color: #9362b8;
+  color: #34154f;
+}
+
+/* Botón Eliminar / Salir (🗑️) */
+.btn-outline-danger {
+  background-color: #fde4e8;
+  border-color: #e07a8c;
+  color: #991b32;
+}
+
+.btn-outline-danger:hover {
+  background-color: #fad0d7;
+  border-color: #c95368;
+  color: #781023;
+}
+
+/* Tarjetas de clientes */
+.item-deudor {
+  background-color: var(--bg-suave);
+  border: 1.5px solid var(--borde-suave);
+  border-radius: 14px;
+  padding: 12px 14px;
+}
+
+/* Desplegable de pedidos y carrito */
+.caja-carrito,
+.item-deudor .bg-dark {
+  background-color: #f7f0f3 !important;
+  border-color: var(--borde-suave) !important;
+  color: var(--texto-principal) !important;
+}
+
+.list-group-item.text-light {
+  color: var(--texto-principal) !important;
+}
+
+/* Inputs y formularios */
+.form-control,
+.form-select {
+  background-color: #f9f4f6;
+  border: 1.5px solid var(--borde-suave);
+  border-radius: 10px;
+  color: var(--texto-principal);
+}
+
+.form-control:focus,
+.form-select:focus {
+  background-color: #ffffff;
+  border-color: var(--rosa-principal);
+  box-shadow: 0 0 0 0.2rem rgba(196, 77, 120, 0.18);
+}
+
+/* Tabla de catálogo */
+.table {
+  color: var(--texto-principal);
+  --bs-table-bg: transparent;
+  --bs-table-border-color: var(--borde-suave);
+}
+
+.table thead th {
+  background-color: var(--bg-suave);
+  color: var(--rosa-oscuro);
+  border-bottom: 2px solid var(--borde-suave);
+}
+
+/* Botón WhatsApp */
 .btn-whatsapp {
   background-color: var(--whatsapp);
-  color: #0b1a10;
+  color: #ffffff;
   font-weight: 700;
-  border: none;
+  border: 2px solid #178a40;
+  border-radius: 11px;
+  padding: 6px 14px;
 }
 
 .btn-whatsapp:hover {
-  background-color: #1fb858;
-  color: #000;
+  background-color: #178a40;
+  color: #ffffff;
 }

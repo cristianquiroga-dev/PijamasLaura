@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es" data-bs-theme="dark">
+<html lang="es">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -31,7 +31,7 @@
 
   <!-- APLICACIÓN PRINCIPAL -->
   <div id="vistaApp" class="d-none">
-    <nav class="navbar navbar-dark border-bottom border-secondary px-3 py-2">
+    <nav class="navbar navbar-light px-3 py-2 shadow-sm">
       <span class="navbar-brand fw-bold mb-0">🌙 Pijamas <small class="badge bg-success ms-1">☁️ Nube</small></span>
       <div class="d-flex gap-2">
         <button class="btn btn-sm btn-outline-light" id="btnExportarCSV">📥 Excel</button>
@@ -114,7 +114,7 @@
                 <input type="tel" class="form-control" id="regTelefono" placeholder="Ej. 3001234567" required>
               </div>
 
-              <hr class="my-2 border-secondary">
+              <hr class="my-2">
 
               <div class="col-12 col-md-6">
                 <label class="form-label small">Estilo de Pijama</label>
@@ -133,7 +133,7 @@
               </div>
 
               <div class="col-12 mt-2">
-                <div class="p-2 rounded border border-secondary bg-dark">
+                <div class="p-2 rounded border caja-carrito">
                   <div class="d-flex justify-content-between align-items-center mb-1">
                     <small class="text-secondary fw-bold">Pijamas en este pedido:</small>
                     <span class="fw-bold text-info" id="totalCarritoPedido">Total Pedido: $0</span>
@@ -217,7 +217,7 @@
           <div class="card p-3">
             <h6 class="fw-bold mb-2">Margen por Pijama (Toca ✏️ para cambiar precio)</h6>
             <div class="table-responsive">
-              <table class="table table-sm table-dark align-middle mb-0">
+              <table class="table table-sm align-middle mb-0">
                 <thead>
                   <tr>
                     <th>Referencia</th>
