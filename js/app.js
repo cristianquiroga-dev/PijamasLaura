@@ -4,12 +4,12 @@ import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/f
 
 // ⚠️ REEMPLAZA ESTOS DATOS CON LOS DE TU PROYECTO EN FIREBASE
 const firebaseConfig = {
-  apiKey: "TU_API_KEY",
-  authDomain: "TU_PROYECTO.firebaseapp.com",
-  projectId: "TU_PROYECTO",
-  storageBucket: "TU_PROYECTO.firebasestorage.app",
-  messagingSenderId: "TU_SENDER_ID",
-  appId: "TU_APP_ID"
+  apiKey: "AIzaSyD5RIOb7j5eRhrvcbZM9DiiyVH6yeXpCp4",
+  authDomain: "pijamas-laura.firebaseapp.com",
+  projectId: "pijamas-laura",
+  storageBucket: "pijamas-laura.firebasestorage.app",
+  messagingSenderId: "720042356911",
+  appId: "1:720042356911:web:d9b6725467b77f0cff645a"
 };
 
 const app = initializeApp(firebaseConfig);
